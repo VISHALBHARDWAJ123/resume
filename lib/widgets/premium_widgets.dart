@@ -524,3 +524,77 @@ class _ClickToCopyTileState extends State<ClickToCopyTile> {
     );
   }
 }
+
+class StaggeredMasonryGrid<T> extends StatelessWidget {
+  final List<T> items;
+  final int crossAxisCount;
+  final double mainAxisSpacing;
+  final double crossAxisSpacing;
+  final Widget Function(BuildContext context, T item, int index) itemBuilder;
+  final double Function(T item)? weightEstimator;
+
+  const StaggeredMasonryGrid({
+    super.key,
+    required this.items,
+    required this.crossAxisCount,
+    this.mainAxisSpacing = 16,
+    this.crossAxisSpacing = 16,
+    required this.itemBuilder,
+    this.weightEstimator,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    if (crossAxisCount <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) SizedBox(height: mainAxisSpacing),
+            itemBuilder(context, items[i], i),
+          ],
+        ],
+      );
+    }
+
+    final columns = List.generate(crossAxisCount, (_) => <Widget>[]);
+    final weights = List<double>.filled(crossAxisCount, 0.0);
+
+    for (int i = 0; i < items.length; i++) {
+      final item = items[i];
+      int targetCol = 0;
+      double minWeight = weights[0];
+      for (int c = 1; c < crossAxisCount; c++) {
+        if (weights[c] < minWeight) {
+          minWeight = weights[c];
+          targetCol = c;
+        }
+      }
+
+      if (columns[targetCol].isNotEmpty) {
+        columns[targetCol].add(SizedBox(height: mainAxisSpacing));
+      }
+      columns[targetCol].add(itemBuilder(context, item, i));
+      weights[targetCol] += weightEstimator?.call(item) ?? 1.0;
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (int c = 0; c < crossAxisCount; c++) ...[
+          if (c > 0) SizedBox(width: crossAxisSpacing),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: columns[c],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

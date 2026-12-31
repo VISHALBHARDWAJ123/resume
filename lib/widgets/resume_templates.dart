@@ -24,6 +24,14 @@ abstract class ResumeLayout extends StatelessWidget {
         .fade(duration: 800.ms, delay: (index * 100).ms, curve: const Cubic(0.16, 1, 0.3, 1))
         .slideY(begin: 20, end: 0, duration: 800.ms, delay: (index * 100).ms, curve: const Cubic(0.16, 1, 0.3, 1));
   }
+
+  double estimateProjectWeight(Project project) {
+    final tagRows = (project.technologies.length / 3).ceil();
+    return 70.0 +
+        project.title.length * 1.1 +
+        project.description.length * 1.4 +
+        tagRows * 22.0;
+  }
 }
 
 class ModernLayout extends ResumeLayout {
@@ -40,8 +48,11 @@ class ModernLayout extends ResumeLayout {
       alignment: Alignment.topCenter,
       child: Container(
         constraints: const BoxConstraints(maxWidth: 1100),
-        child: isDesktop
-            ? Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isDesktop)
+              Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
@@ -55,14 +66,17 @@ class ModernLayout extends ResumeLayout {
                   ),
                 ],
               )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildLeftColumn(context),
-                  const SizedBox(height: 30),
-                  _buildRightColumn(context),
-                ],
-              ),
+            else ...[
+              _buildLeftColumn(context),
+              const SizedBox(height: 30),
+              _buildRightColumn(context),
+            ],
+            if (data.projects.isNotEmpty) ...[
+              const SizedBox(height: 36),
+              _buildProjectsSection(context),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -325,77 +339,9 @@ class ModernLayout extends ResumeLayout {
           ),
         ),
         const SizedBox(height: 20),
-        animateItem(
-          index: 5,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  HeaderBadge(label: '${data.projects.length} GitHub Projects', theme: theme),
-                  const SizedBox(width: 10),
-                  Text('PROJECTS', style: theme.h2),
-                ],
-              ),
-              const SizedBox(height: 24),
-              ...data.projects.map((proj) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16.0),
-                  child: BentoCard(
-                    theme: theme,
-                    padding: const EdgeInsets.all(20),
-                    onTap: proj.link.trim().isEmpty
-                        ? null
-                        : () async {
-                            final uri = Uri.tryParse(proj.link);
-                            if (uri != null && await canLaunchUrl(uri)) {
-                              await launchUrl(uri, mode: LaunchMode.externalApplication);
-                            }
-                          },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(proj.title, style: theme.h3.copyWith(fontSize: 16)),
-                            ),
-                            if (proj.link.trim().isNotEmpty) ...[
-                              const SizedBox(width: 8),
-                              Icon(Icons.arrow_outward, size: 14, color: theme.textMuted),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(proj.description, style: theme.bodySecondary.copyWith(height: 1.5)),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: proj.technologies.map((tech) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: theme.accentLight, borderRadius: BorderRadius.circular(4)),
-                              child: Text(
-                                tech,
-                                style: theme.caption.copyWith(fontSize: 10, fontWeight: FontWeight.bold, color: theme.accentColor),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
         if (data.education.isNotEmpty)
           animateItem(
-            index: 6,
+            index: 5,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -450,6 +396,96 @@ class ModernLayout extends ResumeLayout {
             ),
           ),
       ],
+    );
+  }
+
+  Widget _buildProjectsSection(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = width > 1050 ? 3 : (width > 620 ? 2 : 1);
+
+    return animateItem(
+      index: 6,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HeaderBadge(label: '${data.projects.length} GitHub Projects', theme: theme),
+              const SizedBox(width: 10),
+              Text('PROJECTS', style: theme.h2),
+            ],
+          ),
+          const SizedBox(height: 24),
+          StaggeredMasonryGrid<Project>(
+            items: data.projects,
+            crossAxisCount: crossAxisCount,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            weightEstimator: estimateProjectWeight,
+            itemBuilder: (context, proj, index) {
+              return BentoCard(
+                theme: theme,
+                padding: const EdgeInsets.all(16),
+                onTap: proj.link.trim().isEmpty
+                    ? null
+                    : () async {
+                        final uri = Uri.tryParse(proj.link);
+                        if (uri != null && await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(proj.title, style: theme.h3.copyWith(fontSize: 15)),
+                        ),
+                        if (proj.link.trim().isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Icon(Icons.arrow_outward, size: 14, color: theme.textMuted),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      proj.description,
+                      style: theme.bodySecondary.copyWith(fontSize: 12.5, height: 1.45),
+                    ),
+                    if (proj.technologies.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: proj.technologies.map((tech) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: theme.accentLight,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              tech,
+                              style: theme.caption.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: theme.accentColor,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -523,7 +559,7 @@ class ProfessionalLayout extends ResumeLayout {
                       ],
                     ),
                   const SizedBox(height: 40),
-                  if (isDesktop)
+                  if (isDesktop) ...[
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -535,47 +571,6 @@ class ProfessionalLayout extends ResumeLayout {
                             children: [
                               _buildSectionHeader('EXPERIENCE'),
                               ...data.experiences.map((exp) => _buildExperienceItem(exp)),
-                              const SizedBox(height: 24),
-                              _buildSectionHeader('PROJECTS (${data.projects.length})'),
-                              ...data.projects.map((p) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: InkWell(
-                                  onTap: p.link.trim().isEmpty
-                                      ? null
-                                      : () async {
-                                          final uri = Uri.tryParse(p.link);
-                                          if (uri != null && await canLaunchUrl(uri)) {
-                                            await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                          }
-                                        },
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              p.title,
-                                              style: theme.body.copyWith(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                                color: Colors.black,
-                                              ),
-                                            ),
-                                          ),
-                                          if (p.link.trim().isNotEmpty)
-                                            const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        p.description,
-                                        style: theme.bodySecondary.copyWith(fontSize: 11, color: Colors.black87),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )),
                               const SizedBox(height: 24),
                               _buildSectionHeader('EDUCATION'),
                               ...data.education.map((edu) => _buildEducationItem(edu)),
@@ -598,8 +593,12 @@ class ProfessionalLayout extends ResumeLayout {
                           ),
                         ),
                       ],
-                    )
-                  else
+                    ),
+                    if (data.projects.isNotEmpty) ...[
+                      const SizedBox(height: 36),
+                      _buildProjectsSection(context),
+                    ],
+                  ] else
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -614,24 +613,105 @@ class ProfessionalLayout extends ResumeLayout {
                         const SizedBox(height: 32),
                         _buildSectionHeader('EDUCATION'),
                         ...data.education.map((edu) => _buildEducationItem(edu)),
-                        const SizedBox(height: 32),
-                        _buildSectionHeader('PROJECTS'),
-                        ...data.projects.map((p) => Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(p.title, style: theme.body.copyWith(fontWeight: FontWeight.bold, fontSize: 13)),
-                              Text(p.description, style: theme.bodySecondary.copyWith(fontSize: 11)),
-                            ],
-                          ),
-                        )),
+                        if (data.projects.isNotEmpty) ...[
+                          const SizedBox(height: 32),
+                          _buildProjectsSection(context),
+                        ],
                       ],
                     ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProjectsSection(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = isDesktop ? 3 : (width > 600 ? 2 : 1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('PROJECTS (${data.projects.length})'),
+        StaggeredMasonryGrid<Project>(
+          items: data.projects,
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 14,
+          weightEstimator: estimateProjectWeight,
+          itemBuilder: (context, p, index) => _buildProjectCard(p),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProjectCard(Project p) {
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.black12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: InkWell(
+        onTap: p.link.trim().isEmpty
+            ? null
+            : () async {
+                final uri = Uri.tryParse(p.link);
+                if (uri != null && await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      p.title,
+                      style: theme.body.copyWith(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                  if (p.link.trim().isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                p.description,
+                style: theme.bodySecondary.copyWith(fontSize: 11, color: Colors.black87, height: 1.4),
+              ),
+              if (p.technologies.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  children: p.technologies
+                      .map((t) => Text(
+                            t,
+                            style: theme.caption.copyWith(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.orange.shade800,
+                            ),
+                          ))
+                      .toList(),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -810,7 +890,7 @@ class CreativeLayout extends ResumeLayout {
                       _buildHeader(),
                       Padding(
                         padding: const EdgeInsets.all(40),
-                        child: _buildMainContent(),
+                        child: _buildMainContent(context),
                       ),
                     ],
                   ),
@@ -840,7 +920,7 @@ class CreativeLayout extends ResumeLayout {
               ),
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: _buildMainContent(),
+                child: _buildMainContent(context),
               ),
             ],
           ),
@@ -921,7 +1001,10 @@ class CreativeLayout extends ResumeLayout {
     );
   }
 
-  Widget _buildMainContent() {
+  Widget _buildMainContent(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final crossAxisCount = (isDesktop || width > 600) ? 2 : 1;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -931,15 +1014,27 @@ class CreativeLayout extends ResumeLayout {
         _buildSectionTitle('EXPERIENCE'),
         ...data.experiences.map((exp) => _buildExperienceItem(exp)),
         const SizedBox(height: 35),
-        _buildSectionTitle('PROJECTS'),
-        ...data.projects.map((proj) => _buildProjectItem(proj)),
+        _buildSectionTitle('PROJECTS (${data.projects.length})'),
+        StaggeredMasonryGrid<Project>(
+          items: data.projects,
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 18,
+          mainAxisSpacing: 16,
+          weightEstimator: estimateProjectWeight,
+          itemBuilder: (context, proj, index) => _buildProjectItem(proj),
+        ),
       ],
     );
   }
 
   Widget _buildProjectItem(Project proj) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFFFAFAFA),
+        border: Border(
+          left: BorderSide(color: Color(0xFF9E3E3E), width: 2.5),
+        ),
+      ),
       child: InkWell(
         onTap: proj.link.trim().isEmpty
             ? null
@@ -949,37 +1044,45 @@ class CreativeLayout extends ResumeLayout {
                   await launchUrl(uri, mode: LaunchMode.externalApplication);
                 }
               },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    proj.title.toUpperCase(),
-                    style: theme.body.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
-                      fontSize: 13,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      proj.title.toUpperCase(),
+                      style: theme.body.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: Colors.black,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
+                  if (proj.link.trim().isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(proj.description, style: theme.bodySecondary.copyWith(color: Colors.black87, fontSize: 11, height: 1.4)),
+              if (proj.technologies.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: proj.technologies
+                      .map((t) => Text('#$t', style: theme.caption.copyWith(fontSize: 10, color: const Color(0xFF9E3E3E), fontWeight: FontWeight.bold)))
+                      .toList(),
                 ),
-                if (proj.link.trim().isNotEmpty)
-                  const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
               ],
-            ),
-            const SizedBox(height: 4),
-            Text(proj.description, style: theme.bodySecondary.copyWith(color: Colors.black87, fontSize: 11)),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: proj.technologies
-                  .map((t) => Text('#$t', style: theme.caption.copyWith(fontSize: 10, color: const Color(0xFF9E3E3E), fontWeight: FontWeight.bold)))
-                  .toList(),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
