@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ResumeTheme {
@@ -32,12 +32,12 @@ class ResumeTheme {
       ? [const BoxShadow(color: Colors.transparent, blurRadius: 0)]
       : [
           BoxShadow(
-            color: const Color(0xFF000000).withOpacity(0.02),
+            color: const Color(0xFF000000).withValues(alpha: 0.02),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
           BoxShadow(
-            color: const Color(0xFF000000).withOpacity(0.01),
+            color: const Color(0xFF000000).withValues(alpha: 0.01),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),

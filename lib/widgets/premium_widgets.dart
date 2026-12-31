@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme/resume_theme.dart';
@@ -77,8 +77,8 @@ class _ZoomWrapperState extends State<ZoomWrapper> {
           duration: const Duration(milliseconds: 400),
           curve: const Cubic(0.16, 1, 0.3, 1),
           transform: Matrix4.identity()
-            ..translate(0.0, currentTranslateY)
-            ..scale(currentScale),
+            ..translateByDouble(0.0, currentTranslateY, 0.0, 1.0)
+            ..scaleByDouble(currentScale, currentScale, 1.0, 1.0),
           child: widget.child,
         ),
       ),
@@ -161,7 +161,7 @@ class _BentoCardState extends State<BentoCard> {
           decoration: widget.theme.outerShellDecoration().copyWith(
             border: Border.all(
               color: _isHovered && widget.onTap != null
-                  ? widget.theme.accentColor.withOpacity(0.4)
+                  ? widget.theme.accentColor.withValues(alpha: 0.4)
                   : widget.theme.borderColor,
               width: 1,
             ),
@@ -174,7 +174,7 @@ class _BentoCardState extends State<BentoCard> {
               boxShadow: _isHovered
                   ? [
                       BoxShadow(
-                        color: widget.theme.accentColor.withOpacity(widget.theme.isDark ? 0.08 : 0.05),
+                        color: widget.theme.accentColor.withValues(alpha: widget.theme.isDark ? 0.08 : 0.05),
                         blurRadius: 32,
                         offset: const Offset(0, 12),
                       )
@@ -234,7 +234,12 @@ class _ButtonInButtonState extends State<ButtonInButton> {
           duration: const Duration(milliseconds: 300),
           curve: const Cubic(0.16, 1, 0.3, 1),
           transform: Matrix4.identity()
-            ..scale(_isPressed ? 0.96 : (_isHovered ? 1.01 : 1.0)),
+            ..scaleByDouble(
+              _isPressed ? 0.96 : (_isHovered ? 1.01 : 1.0),
+              _isPressed ? 0.96 : (_isHovered ? 1.01 : 1.0),
+              1.0,
+              1.0,
+            ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
           decoration: BoxDecoration(
             color: _isHovered ? accentLight : widget.theme.surfaceColor,
@@ -306,7 +311,7 @@ class HeaderBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(100),
-        border: Border.all(color: textCol.withOpacity(0.15), width: 0.5),
+        border: Border.all(color: textCol.withValues(alpha: 0.15), width: 0.5),
       ),
       child: Text(
         label.toUpperCase(),
@@ -362,14 +367,14 @@ class _SocialLinkPillState extends State<SocialLinkPill> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: _isHovered ? widget.theme.accentColor.withOpacity(0.5) : widget.theme.borderColor,
+              color: _isHovered ? widget.theme.accentColor.withValues(alpha: 0.5) : widget.theme.borderColor,
               width: 0.5,
             ),
             color: widget.theme.surfaceColor,
             boxShadow: _isHovered
                 ? [
                     BoxShadow(
-                      color: widget.theme.accentColor.withOpacity(0.05),
+                      color: widget.theme.accentColor.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     )
@@ -464,14 +469,14 @@ class _ClickToCopyTileState extends State<ClickToCopyTile> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: _isHovered ? widget.theme.accentColor.withOpacity(0.5) : widget.theme.borderColor,
+              color: _isHovered ? widget.theme.accentColor.withValues(alpha: 0.5) : widget.theme.borderColor,
               width: 0.5,
             ),
             color: widget.theme.surfaceColor,
             boxShadow: _isHovered
                 ? [
                     BoxShadow(
-                      color: widget.theme.accentColor.withOpacity(0.05),
+                      color: widget.theme.accentColor.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     )

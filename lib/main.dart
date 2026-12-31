@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'dart:ui' as ui;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'utils/printer.dart' as printer;
 import 'models/resume_data.dart';
 import 'data/default_resume.dart';
+import 'services/github_service.dart';
 import 'theme/resume_theme.dart';
 import 'widgets/premium_widgets.dart';
 import 'widgets/resume_templates.dart';
@@ -41,6 +42,7 @@ class ResumePage extends StatefulWidget {
 class _ResumePageState extends State<ResumePage> with TickerProviderStateMixin {
   bool _isDark = false;
   bool _isEditMode = false;
+  bool _isSyncingGitHub = false;
   late ResumeData _resumeData;
   bool _isLoading = true;
   ResumeTemplateType _selectedTemplate = ResumeTemplateType.modern;
@@ -123,7 +125,7 @@ class _ResumePageState extends State<ResumePage> with TickerProviderStateMixin {
   Future<void> _loadData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final savedJson = prefs.getString('resume_data_v1');
+      final savedJson = prefs.getString('resume_data_v2');
       if (savedJson != null) {
         setState(() {
           _resumeData = ResumeData.fromJson(savedJson);
@@ -136,16 +138,55 @@ class _ResumePageState extends State<ResumePage> with TickerProviderStateMixin {
     } catch (e) {
       debugPrint('Error loading saved resume data: $e');
     } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+    await _syncGitHubProjects();
+  }
+
+  Future<void> _syncGitHubProjects({bool showFeedback = false}) async {
+    if (_isSyncingGitHub) return;
+    final githubUrl = _resumeData.personalInfo.github;
+    if (githubUrl.trim().isEmpty) return;
+
+    if (mounted) {
+      setState(() => _isSyncingGitHub = true);
+    }
+
+    try {
+      final fetched = await GitHubService.fetchUserProjects(
+        githubUrl,
+        fallbackProjects: _resumeData.projects,
+      );
+      if (!mounted) return;
       setState(() {
-        _isLoading = false;
+        _resumeData = _resumeData.copyWith(projects: fetched);
+        _jsonController.text = _resumeData.toJson();
       });
+      await _saveData();
+      if (showFeedback && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Synced ${fetched.length} projects from GitHub.'),
+            backgroundColor: ResumeTheme(isDark: _isDark).accentColor,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSyncingGitHub = false);
+      }
     }
   }
 
   Future<void> _saveData() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('resume_data_v1', _resumeData.toJson());
+      await prefs.setString('resume_data_v2', _resumeData.toJson());
       await prefs.setBool('is_dark_v1', _isDark);
       await prefs.setInt('selected_template_v1', _selectedTemplate.index);
     } catch (e) {
@@ -371,7 +412,7 @@ class _ResumePageState extends State<ResumePage> with TickerProviderStateMixin {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       decoration: BoxDecoration(
-        color: theme.backgroundColor.withOpacity(0.85),
+        color: theme.backgroundColor.withValues(alpha: 0.85),
         border: Border(bottom: BorderSide(color: theme.borderColor, width: 0.5)),
       ),
       child: Row(
@@ -791,9 +832,32 @@ class _ResumePageState extends State<ResumePage> with TickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'PROJECT PORTFOLIO',
-            style: theme.label.copyWith(color: theme.accentColor, fontWeight: FontWeight.bold),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'PROJECT PORTFOLIO (${_resumeData.projects.length})',
+                style: theme.label.copyWith(color: theme.accentColor, fontWeight: FontWeight.bold),
+              ),
+              TextButton.icon(
+                onPressed: _isSyncingGitHub ? null : () => _syncGitHubProjects(showFeedback: true),
+                icon: _isSyncingGitHub
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync, size: 14),
+                label: Text(
+                  _isSyncingGitHub ? 'Syncing...' : 'Sync GitHub',
+                  style: theme.caption.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: theme.accentColor,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           ..._resumeData.projects.asMap().entries.map((entry) {

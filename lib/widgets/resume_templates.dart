@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/resume_data.dart';
@@ -128,29 +128,36 @@ class ModernLayout extends ResumeLayout {
                 const SizedBox(height: 16),
                 const Divider(height: 1, thickness: 0.5),
                 const SizedBox(height: 16),
-                SocialLinkPill(
-                  label: 'PERSONAL SITE',
-                  value: personal.website.replaceAll('https://', ''),
-                  icon: Icons.language,
-                  url: personal.website,
-                  theme: theme,
-                ),
-                const SizedBox(height: 10),
-                SocialLinkPill(
-                  label: 'GITHUB PROFILE',
-                  value: personal.github.replaceAll('https://github.com/', ''),
-                  icon: Icons.code,
-                  url: personal.github,
-                  theme: theme,
-                ),
-                const SizedBox(height: 10),
-                SocialLinkPill(
-                  label: 'LINKEDIN',
-                  value: personal.linkedin.replaceAll('https://linkedin.com/in/', ''),
-                  icon: Icons.polyline,
-                  url: personal.linkedin,
-                  theme: theme,
-                ),
+                if (personal.website.trim().isNotEmpty) ...[
+                  SocialLinkPill(
+                    label: 'PERSONAL SITE',
+                    value: personal.website.replaceAll('https://', ''),
+                    icon: Icons.language,
+                    url: personal.website,
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (personal.github.trim().isNotEmpty) ...[
+                  SocialLinkPill(
+                    label: 'GITHUB PROFILE',
+                    value: personal.github.replaceAll('https://github.com/', ''),
+                    icon: Icons.code,
+                    url: personal.github,
+                    theme: theme,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (personal.linkedin.trim().isNotEmpty)
+                  SocialLinkPill(
+                    label: 'LINKEDIN',
+                    value: personal.linkedin
+                        .replaceAll('https://www.linkedin.com/in/', '')
+                        .replaceAll('https://linkedin.com/in/', ''),
+                    icon: Icons.polyline,
+                    url: personal.linkedin,
+                    theme: theme,
+                  ),
               ],
             ),
           ),
@@ -325,7 +332,7 @@ class ModernLayout extends ResumeLayout {
             children: [
               Row(
                 children: [
-                  HeaderBadge(label: 'Creations', theme: theme),
+                  HeaderBadge(label: '${data.projects.length} GitHub Projects', theme: theme),
                   const SizedBox(width: 10),
                   Text('PROJECTS', style: theme.h2),
                 ],
@@ -337,20 +344,27 @@ class ModernLayout extends ResumeLayout {
                   child: BentoCard(
                     theme: theme,
                     padding: const EdgeInsets.all(20),
-                    onTap: () async {
-                      final uri = Uri.parse(proj.link);
-                      if (await canLaunchUrl(uri)) {
-                        await launchUrl(uri, mode: LaunchMode.externalApplication);
-                      }
-                    },
+                    onTap: proj.link.trim().isEmpty
+                        ? null
+                        : () async {
+                            final uri = Uri.tryParse(proj.link);
+                            if (uri != null && await canLaunchUrl(uri)) {
+                              await launchUrl(uri, mode: LaunchMode.externalApplication);
+                            }
+                          },
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(proj.title, style: theme.h3.copyWith(fontSize: 16)),
-                            Icon(Icons.arrow_outward, size: 14, color: theme.textMuted),
+                            Expanded(
+                              child: Text(proj.title, style: theme.h3.copyWith(fontSize: 16)),
+                            ),
+                            if (proj.link.trim().isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Icon(Icons.arrow_outward, size: 14, color: theme.textMuted),
+                            ],
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -522,6 +536,47 @@ class ProfessionalLayout extends ResumeLayout {
                               _buildSectionHeader('EXPERIENCE'),
                               ...data.experiences.map((exp) => _buildExperienceItem(exp)),
                               const SizedBox(height: 24),
+                              _buildSectionHeader('PROJECTS (${data.projects.length})'),
+                              ...data.projects.map((p) => Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: InkWell(
+                                  onTap: p.link.trim().isEmpty
+                                      ? null
+                                      : () async {
+                                          final uri = Uri.tryParse(p.link);
+                                          if (uri != null && await canLaunchUrl(uri)) {
+                                            await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                          }
+                                        },
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              p.title,
+                                              style: theme.body.copyWith(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 13,
+                                                color: Colors.black,
+                                              ),
+                                            ),
+                                          ),
+                                          if (p.link.trim().isNotEmpty)
+                                            const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        p.description,
+                                        style: theme.bodySecondary.copyWith(fontSize: 11, color: Colors.black87),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )),
+                              const SizedBox(height: 24),
                               _buildSectionHeader('EDUCATION'),
                               ...data.education.map((edu) => _buildEducationItem(edu)),
                             ],
@@ -539,18 +594,6 @@ class ProfessionalLayout extends ResumeLayout {
                               const SizedBox(height: 24),
                               _buildSectionHeader('CORE QUALIFICATIONS'),
                               ...data.skillCategories.map((cat) => _buildSkillCategory(cat)),
-                              const SizedBox(height: 24),
-                              _buildSectionHeader('PROJECTS'),
-                              ...data.projects.take(3).map((p) => Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(p.title, style: theme.body.copyWith(fontWeight: FontWeight.bold, fontSize: 13)),
-                                    Text(p.description, style: theme.bodySecondary.copyWith(fontSize: 11), maxLines: 2, overflow: TextOverflow.ellipsis),
-                                  ],
-                                ),
-                              )),
                             ],
                           ),
                         ),
@@ -897,24 +940,47 @@ class CreativeLayout extends ResumeLayout {
   Widget _buildProjectItem(Project proj) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(proj.title.toUpperCase(), style: theme.body.copyWith(fontWeight: FontWeight.w900, color: Colors.black, fontSize: 13)),
-              const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(proj.description, style: theme.bodySecondary.copyWith(color: Colors.black87, fontSize: 11)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            children: proj.technologies.map((t) => Text('#$t', style: theme.caption.copyWith(fontSize: 10, color: const Color(0xFF9E3E3E), fontWeight: FontWeight.bold))).toList(),
-          ),
-        ],
+      child: InkWell(
+        onTap: proj.link.trim().isEmpty
+            ? null
+            : () async {
+                final uri = Uri.tryParse(proj.link);
+                if (uri != null && await canLaunchUrl(uri)) {
+                  await launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    proj.title.toUpperCase(),
+                    style: theme.body.copyWith(
+                      fontWeight: FontWeight.w900,
+                      color: Colors.black,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+                if (proj.link.trim().isNotEmpty)
+                  const Icon(Icons.arrow_outward, size: 12, color: Colors.black54),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(proj.description, style: theme.bodySecondary.copyWith(color: Colors.black87, fontSize: 11)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: proj.technologies
+                  .map((t) => Text('#$t', style: theme.caption.copyWith(fontSize: 10, color: const Color(0xFF9E3E3E), fontWeight: FontWeight.bold)))
+                  .toList(),
+            ),
+          ],
+        ),
       ),
     );
   }
